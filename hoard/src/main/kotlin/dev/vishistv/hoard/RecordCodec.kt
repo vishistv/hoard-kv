@@ -64,6 +64,9 @@ internal object RecordCodec {
         ByteBuffer.wrap(record).putInt(0, checksum(record, CHECKSUM_BYTES, record.size - CHECKSUM_BYTES))
     }
 
+    fun verify(record: ByteArray): Boolean =
+        readHeader(record).checksum == checksum(record, CHECKSUM_BYTES, record.size - CHECKSUM_BYTES)
+
     fun checksum(source: ByteArray, offset: Int, length: Int): Int {
         val crc = CRC32()
         crc.update(source, offset, length)
