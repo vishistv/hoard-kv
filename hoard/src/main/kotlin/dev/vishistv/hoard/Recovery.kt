@@ -24,8 +24,8 @@ private class Candidate(val segment: SegmentId, val entry: IndexEntry)
  * partial record, a failed checksum, or a batch that never committed is cut back to its last good offset.
  */
 internal fun recoverStore(directory: File, options: HoardOptions): OpenedStore {
-    val ids = Segment.listIds(directory)
-    if (ids.isEmpty()) {
+    val present = Segment.listIds(directory)
+    if (present.isEmpty()) {
         val first = Segment.open(directory, SegmentId(1))
         return OpenedStore(
             segments = mapOf(first.id to first),
@@ -39,7 +39,16 @@ internal fun recoverStore(directory: File, options: HoardOptions): OpenedStore {
         )
     }
 
-    val activeId = ids.last()
+    val activeId = present.last()
+    // A crash just after a rotation, or a compaction that ran right after one, leaves an empty segment
+    // behind. It holds no records, so it is dropped instead of being scanned and hinted on every open.
+    val ids = present.filter { it == activeId || Segment.logFile(directory, it).length() > 0L }
+    for (id in present) {
+        if (id !in ids) {
+            Segment.logFile(directory, id).delete()
+            HintFile.delete(directory, id)
+        }
+    }
     // Writes append to the active segment, so a hint left over from when it was sealed no longer fits it.
     HintFile.delete(directory, activeId)
 
