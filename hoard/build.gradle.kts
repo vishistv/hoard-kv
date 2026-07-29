@@ -43,6 +43,28 @@ publishing {
         create<MavenPublication>("maven") {
             from(components["java"])
             artifactId = "hoard"
+            pom {
+                name = "Hoard"
+                description = "An embedded, crash safe key value store built on append only log segments."
+                url = "https://github.com/vishistv/hoard-kv"
+                licenses {
+                    license {
+                        name = "The Apache License, Version 2.0"
+                        url = "https://www.apache.org/licenses/LICENSE-2.0.txt"
+                    }
+                }
+                developers {
+                    developer {
+                        id = "vishistv"
+                        name = "Vishist Varugeese"
+                    }
+                }
+                scm {
+                    url = "https://github.com/vishistv/hoard-kv"
+                    connection = "scm:git:https://github.com/vishistv/hoard-kv.git"
+                    developerConnection = "scm:git:ssh://git@github.com/vishistv/hoard-kv.git"
+                }
+            }
         }
     }
 }
