@@ -79,6 +79,7 @@ public class Hoard private constructor(
         requireUsableKey(key)
         var attempts = 0
         while (true) {
+            checkOpen()
             val location = keyDir[key] ?: return null
             val segment = segments[location.segment]
             if (segment != null) {
@@ -160,7 +161,11 @@ public class Hoard private constructor(
                     commit(recorder.staged)
                 }
             } catch (e: Throwable) {
-                rollbackTo(start)
+                try {
+                    rollbackTo(start)
+                } catch (failed: IOException) {
+                    e.addSuppressed(failed)
+                }
                 throw e
             } finally {
                 recorder.staging = false
@@ -310,15 +315,19 @@ public class Hoard private constructor(
     }
 
     private fun finishWrite() {
-        try {
-            if (options.syncMode == SyncMode.EveryWrite) {
+        if (options.syncMode == SyncMode.EveryWrite) {
+            try {
                 active.sync()
+            } catch (e: IOException) {
+                throw HoardException("Could not flush ${active.file.name}", e)
             }
-            if (active.endPosition >= options.maxSegmentBytes) {
+        }
+        if (active.endPosition >= options.maxSegmentBytes) {
+            try {
                 rotate()
+            } catch (e: IOException) {
+                throw HoardException("Could not seal ${active.file.name}", e)
             }
-        } catch (e: IOException) {
-            throw HoardException("Could not seal ${active.file.name}", e)
         }
     }
 
