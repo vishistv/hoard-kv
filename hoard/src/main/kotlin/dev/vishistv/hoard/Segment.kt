@@ -64,8 +64,8 @@ internal class Segment private constructor(
     }
 
     companion object {
-        const val LOG_SUFFIX: String = ".log"
-        const val HINT_SUFFIX: String = ".hint"
+        private const val LOG_SUFFIX = ".log"
+        private const val HINT_SUFFIX = ".hint"
 
         fun open(directory: File, id: SegmentId): Segment {
             val file = logFile(directory, id)
