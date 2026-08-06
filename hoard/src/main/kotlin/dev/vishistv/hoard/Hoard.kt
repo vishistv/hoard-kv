@@ -58,6 +58,7 @@ public class Hoard private constructor(
     private var totalBytes: Long = opened.totalBytes
     private var lastTimestamp: Long = opened.lastTimestamp
     private var compactionDue: Boolean = false
+    private var batching: Boolean = false
 
     @Volatile
     private var closed: Boolean = false
@@ -106,6 +107,7 @@ public class Hoard private constructor(
         val keyBytes = encodeKey(key)
         writeLock.withLock {
             checkOpen()
+            checkNotBatching()
             val timestamp = nextTimestamp()
             val record = RecordCodec.encodeRecord(timestamp, RecordCodec.FLAG_NONE, keyBytes, value)
             val location = append(record, keyBytes.size, value.size, timestamp)
@@ -121,6 +123,7 @@ public class Hoard private constructor(
         val keyBytes = encodeKey(key)
         val removed = writeLock.withLock {
             checkOpen()
+            checkNotBatching()
             if (key !in keyDir) {
                 false
             } else {
@@ -153,8 +156,10 @@ public class Hoard private constructor(
     public fun batch(block: WriteBatch.() -> Unit) {
         writeLock.withLock {
             checkOpen()
+            checkNotBatching()
             val start = active.endPosition
             val recorder = Recorder()
+            batching = true
             try {
                 recorder.block()
                 if (recorder.staged.isNotEmpty()) {
@@ -168,6 +173,7 @@ public class Hoard private constructor(
                 }
                 throw e
             } finally {
+                batching = false
                 recorder.staging = false
             }
             if (recorder.staged.isNotEmpty()) {
@@ -187,15 +193,20 @@ public class Hoard private constructor(
      * Values of [key] as they change, with null for a delete.
      *
      * Only changes made after collection starts are seen. Emission never blocks a writer, so a
-     * collector that falls more than 256 changes behind misses the ones in between.
+     * collector that falls more than 256 changes behind misses the ones in between. The flow does not
+     * complete when the store closes, so collect it in a scope you cancel.
      */
     public fun watch(key: String): Flow<ByteArray?> {
+        checkOpen()
         requireUsableKey(key)
         return changeFlow.filter { it.key == key }.map { it.value }
     }
 
     /** Every committed write, in the order it was applied. Carries the same caveats as [watch]. */
-    public fun changes(): Flow<Change> = changeFlow.asSharedFlow()
+    public fun changes(): Flow<Change> {
+        checkOpen()
+        return changeFlow.asSharedFlow()
+    }
 
     /**
      * Rewrites every sealed segment, keeping only records the key directory still points at.
@@ -207,6 +218,7 @@ public class Hoard private constructor(
         compactionLock.withLock {
             val plan = writeLock.withLock {
                 checkOpen()
+                checkNotBatching()
                 CompactionPlan(
                     retiring = segments.keys.filter { it != active.id }.sorted(),
                     live = keyDir.snapshot(),
@@ -448,6 +460,12 @@ public class Hoard private constructor(
 
     private fun checkOpen() {
         if (closed) throw HoardException("This store is closed")
+    }
+
+    // Only the thread inside batch() can see this set, because every other thread is waiting on the write
+    // lock. A write that slipped past the batch would split its members across segments and lose them.
+    private fun checkNotBatching() {
+        if (batching) throw HoardException("A batch is open, stage this write on the WriteBatch instead")
     }
 
     private fun requireUsableKey(key: String) {

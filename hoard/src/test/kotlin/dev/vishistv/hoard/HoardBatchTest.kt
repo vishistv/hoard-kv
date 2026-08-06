@@ -125,6 +125,24 @@ class HoardBatchTest {
     }
 
     @Test
+    fun `writing straight to the store while a batch is open is rejected`() {
+        Hoard.open(directory, HoardOptions(maxSegmentBytes = 120, autoCompactDeadRatio = null)).use { hoard ->
+            assertFailsWith<HoardException> {
+                hoard.batch {
+                    put("a", ByteArray(40))
+                    hoard.put("outside", ByteArray(40))
+                }
+            }
+            assertFailsWith<HoardException> { hoard.batch { hoard.delete("a") } }
+            assertFailsWith<HoardException> { hoard.batch { hoard.compact() } }
+            assertFailsWith<HoardException> { hoard.batch { hoard.batch { } } }
+
+            assertEquals(0, hoard.size)
+            assertEquals(0L, hoard.stats().activeSegmentBytes)
+        }
+    }
+
+    @Test
     fun `members left behind by a crash are discarded on reopen`() {
         Hoard.open(directory).use { hoard -> hoard.put("kept", "yes".toByteArray()) }
         val intactBytes = segment().length()
