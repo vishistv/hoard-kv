@@ -114,4 +114,13 @@ class HoardWatchTest {
             assertFailsWith<HoardException> { hoard.watch("") }
         }
     }
+
+    @Test
+    fun `a closed store hands out no flows`() {
+        val hoard = Hoard.open(directory)
+        hoard.close()
+
+        assertFailsWith<HoardException> { hoard.watch("planet") }
+        assertFailsWith<HoardException> { hoard.changes() }
+    }
 }
