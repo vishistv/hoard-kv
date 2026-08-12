@@ -67,7 +67,9 @@ internal object HintFile {
     }
 
     fun delete(directory: File, id: SegmentId) {
-        Segment.hintFile(directory, id).delete()
+        val target = Segment.hintFile(directory, id)
+        target.delete()
+        File(directory, target.name + TEMP_SUFFIX).delete()
     }
 
     private fun describes(entry: IndexEntry, segmentBytes: Long): Boolean {
