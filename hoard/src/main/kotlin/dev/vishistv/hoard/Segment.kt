@@ -81,7 +81,10 @@ internal class Segment private constructor(
             val names = directory.list() ?: return emptyList()
             return names
                 .filter { it.endsWith(LOG_SUFFIX) }
-                .mapNotNull { it.removeSuffix(LOG_SUFFIX).toIntOrNull() }
+                .mapNotNull { name ->
+                    val digits = name.removeSuffix(LOG_SUFFIX)
+                    if (digits.isEmpty() || !digits.all(Char::isDigit)) null else digits.toIntOrNull()
+                }
                 .map(::SegmentId)
                 .sorted()
         }

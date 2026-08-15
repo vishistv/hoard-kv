@@ -77,7 +77,11 @@ class SegmentTest {
         Segment.open(directory, SegmentId(10)).use { }
         File(directory, "hoard.lock").createNewFile()
         File(directory, "000002.hint").createNewFile()
+        File(directory, "000002.hint.tmp").createNewFile()
         File(directory, "notes.log").createNewFile()
+        File(directory, "-1.log").createNewFile()
+        File(directory, "+3.log").createNewFile()
+        File(directory, ".log").createNewFile()
 
         assertEquals(listOf(SegmentId(2), SegmentId(10)), Segment.listIds(directory))
     }
