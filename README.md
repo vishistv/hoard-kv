@@ -268,6 +268,7 @@ only other copy of the data goes away.
 - One process and one `Hoard` per directory. The lock file makes a second open fail rather than corrupt.
 - Watchers can drop changes. Emission uses `tryEmit` into a buffer of 256, so a collector that falls further
   behind than that misses what happened in between, and a collector only sees changes made after it started.
+- Watchers do not complete when the store closes. Collect them in a scope you cancel.
 - Hint files trade disk for startup time. With small values they can add a fifth to the size on disk.
 - A sealed segment loaded from its hint is not checksum verified, because that is the point of the hint.
   Delete the hint to force a full scan.
@@ -280,11 +281,11 @@ is a plain single run harness rather than JMH, so read it as an order of magnitu
 
 | Phase | Operations | Throughput |
 | --- | --- | --- |
-| put | 200,000 | 521,944 ops/sec |
-| get, random keys | 200,000 | 1,180,794 ops/sec |
-| overwrite, random keys | 100,000 | 605,982 ops/sec |
+| put | 200,000 | 522,915 ops/sec |
+| get, random keys | 200,000 | 1,247,735 ops/sec |
+| overwrite, random keys | 100,000 | 627,321 ops/sec |
 
-Compaction of the 300,000 records written above took 0.35 seconds:
+Compaction of the 300,000 records written above took 0.36 seconds:
 
 | | Before | After |
 | --- | --- | --- |
