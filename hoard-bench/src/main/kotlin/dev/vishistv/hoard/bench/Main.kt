@@ -50,10 +50,12 @@ fun main(args: Array<String>) {
 
 private fun describe(directory: File) {
     println("hoard benchmark: $RECORDS puts, $RECORDS random gets, $OVERWRITES overwrites, then a compaction")
-    println("keys are 16 bytes, values are $VALUE_BYTES bytes, segments are sealed at ${SEGMENT_BYTES / (1024 * 1024)} MB")
+    val segmentMegabytes = SEGMENT_BYTES / (1024 * 1024)
+    println("keys are 16 bytes, values are $VALUE_BYTES bytes, segments are sealed at $segmentMegabytes MB")
     println()
     println("jvm       ${System.getProperty("java.vm.name")} ${System.getProperty("java.version")}")
-    println("os        ${System.getProperty("os.name")} ${System.getProperty("os.version")} ${System.getProperty("os.arch")}")
+    println("os        ${System.getProperty("os.name")} ${System.getProperty("os.version")}")
+    println("arch      ${System.getProperty("os.arch")}")
     println("cpus      ${Runtime.getRuntime().availableProcessors()}")
     println("store     ${directory.absolutePath}")
     println()
@@ -62,7 +64,8 @@ private fun describe(directory: File) {
 private inline fun report(phase: String, operations: Int, block: () -> Unit) {
     val nanos = measureNanoTime(block)
     val perSecond = operations * 1_000_000_000.0 / nanos
-    println(String.format(Locale.ROOT, "%-10s %,9d ops  %6.2f s  %,12.0f ops/sec", phase, operations, nanos / 1e9, perSecond))
+    val format = "%-10s %,9d ops  %6.2f s  %,12.0f ops/sec"
+    println(String.format(Locale.ROOT, format, phase, operations, nanos / 1e9, perSecond))
 }
 
 private fun line(label: String, before: Long, after: Long): String =
