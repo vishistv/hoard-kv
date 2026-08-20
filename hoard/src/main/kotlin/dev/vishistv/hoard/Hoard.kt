@@ -284,7 +284,8 @@ public class Hoard private constructor(
         return Location(active.id, offset, keyLength, valueLength, timestamp)
     }
 
-    private fun applyWrite(key: String, location: Location, tombstone: Boolean) {
+    /** Returns whether the visible state of the store changed, which a tombstone for a missing key does not. */
+    private fun applyWrite(key: String, location: Location, tombstone: Boolean): Boolean {
         val previous = if (tombstone) keyDir.remove(key) else keyDir.put(key, location)
         if (previous != null) {
             liveBytes -= previous.recordBytes
@@ -300,6 +301,7 @@ public class Hoard private constructor(
             valueLength = location.valueLength,
             tombstone = tombstone,
         )
+        return !tombstone || previous != null
     }
 
     private fun commit(staged: List<StagedWrite>) {
@@ -316,8 +318,9 @@ public class Hoard private constructor(
         }
         totalBytes += record.size
         for (write in staged) {
-            applyWrite(write.key, write.location, write.tombstone)
-            publish(write.key, write.value)
+            if (applyWrite(write.key, write.location, write.tombstone)) {
+                publish(write.key, write.value)
+            }
         }
     }
 
@@ -360,9 +363,9 @@ public class Hoard private constructor(
     // entry point picks it up once the write that triggered it has finished.
     private fun runDueCompaction() {
         val due = writeLock.withLock {
-            val due = compactionDue && !closed
+            val pending = compactionDue && !closed
             compactionDue = false
-            due
+            pending
         }
         if (due) {
             compact()
@@ -395,7 +398,14 @@ public class Hoard private constructor(
                     target = into
                 }
                 val offset = into.append(record)
-                index[key] = IndexEntry(key, from.keyLength, from.timestamp, offset, from.valueLength, false)
+                index[key] = IndexEntry(
+                    key = key,
+                    keyLength = from.keyLength,
+                    timestamp = from.timestamp,
+                    offset = offset,
+                    valueLength = from.valueLength,
+                    tombstone = false,
+                )
                 output.moves += Move(
                     key = key,
                     from = from,

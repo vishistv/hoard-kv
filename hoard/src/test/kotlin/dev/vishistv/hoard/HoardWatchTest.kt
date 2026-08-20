@@ -60,6 +60,21 @@ class HoardWatchTest {
     }
 
     @Test
+    fun `a batch delete of a key that was never there is not reported`() = runTest {
+        Hoard.open(directory).use { hoard ->
+            hoard.changes().test {
+                hoard.batch {
+                    delete("absent")
+                    put("present", "here".toByteArray())
+                }
+
+                assertEquals(Change("present", "here".toByteArray()), awaitItem())
+                expectNoEvents()
+            }
+        }
+    }
+
+    @Test
     fun `changes reports every committed write in order`() = runTest {
         Hoard.open(directory).use { hoard ->
             hoard.changes().test {
