@@ -8,7 +8,7 @@ package dev.vishistv.hoard
  */
 public interface WriteBatch {
 
-    /** Stages [value] under [key]. The array is copied, so the caller may reuse it. */
+    /** Stages [value] under [key]. The bytes reach the log before this returns, so the array may be reused. */
     public fun put(key: String, value: ByteArray)
 
     /** Stages the removal of [key]. */
